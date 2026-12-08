@@ -1,0 +1,13 @@
+{
+  "model_id": "Qwen/Qwen2.5-7B-Instruct",
+  "gpu": "A100-40GB",
+  "num_scenarios": 30,
+  "num_personas": 12,
+  "agents_per_scenario": 8,
+  "orderings_per_scenario": 2,
+  "total_agent_generations": 1200,
+  "total_synthesizer_evals": 4350,
+  "synthesizer_parse_rate": 1.0,
+  "runtime_seconds": 346.2,
+  "timestamp_utc": "2026-12-08T10:57:36Z"
+}

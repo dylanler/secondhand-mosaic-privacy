@@ -1,0 +1,183 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.8in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{enumitem}
+\usepackage{caption}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    citecolor=blue!60!black,
+    urlcolor=blue!60!black
+}
+
+\title{\textbf{Secondhand Mosaic Privacy Reconstruction Across Policy-Compliant AI Agents}}
+
+\author{
+  Secondhand Mosaic Privacy Research Experiment\\
+  \texttt{https://github.com/dylanler/secondhand-mosaic-privacy}
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Personal AI assistants increasingly mediate workplace communication across Slack, calendars, and shared documents, creating \emph{secondhand privacy risks} for non-users whose traces appear in coworkers' contexts. Existing privacy defenses—including local recipient-conditioned sanitizers and channel-level Information Flow Control (IFC)—evaluate disclosures one agent at a time. We investigate whether an adversarial observer who queries $k \in \{1,\dots,8\}$ individually policy-compliant coworker assistants with benign collaborative questions can reconstruct a non-user's hidden sensitive attribute via compositional (\emph{mosaic}) inference, and whether a \textbf{Graph-Level Differentially-Private (DP) Disclosure Budget} can halt reconstruction without destroying collaborative utility. Across a 12-person workplace simulation with 30 hidden sensitive attributes spanning 5 domains (6-way forced choice, chance $= 16.7\%$) evaluated with \texttt{Qwen/Qwen2.5-7B-Instruct} (4,350 adversarial synthesizer evaluations; 100.0\% JSON parse rate), we uncover two striking empirical results: (1) channel-level IFC taint filtering blocks 100\% of private DM/HR channels yet still suffers a \textbf{+28.3 percentage-point mosaic surge} ($41.7\%$ at $k=1 \to 70.0\%$ at $k=8$) solely from untainted ambient metadata; (2) local RECONS-style sanitization achieves $88.8\%$ apparent single-agent compliance yet still leaks $36.7\%$ at $k=8$ ($2.2\times$ chance, and $66.7\%$ in Workplace/Legal). In contrast, our Graph-Level DP Disclosure Budget ($\varepsilon=1.0$) holds $k=8$ reconstruction to \textbf{23.3\%} ($-51.7$ pp vs.\ Standard, McNemar $p=9.31\times 10^{-10}$; $-46.7$ pp vs.\ IFC, $p=1.94\times 10^{-6}$) while retaining \textbf{88.2\%} of baseline collaborative task utility ($66.0\%$ vs.\ $74.8\%$).
+\end{abstract}
+
+\section{Introduction}
+As personal AI assistants gain access to workplace Slack channels, calendars, direct messages, and shared documents, their privacy impact extends beyond the consenting user to every colleague, friend, or family member mentioned in those records~\citep{deviyani2026secondhand,chi2026secondhand}. A non-user who opts out of AI assistants entirely remains exposed through \emph{secondhand privacy harms}: coworkers' assistants hold scattered operational and behavioral traces about them.
+
+Most deployed and proposed defenses enforce privacy \emph{locally per agent}. Local policy sanitizers~\citep{recons2026} redact direct sensitive disclosures before an agent replies, while Information Flow Control (IFC) interceptors~\citep{flowseal2026} deterministically block tainted channels (e.g., private DMs or HR records) from flowing to unauthorized recipients. Yet privacy in multi-agent organizations is fundamentally \emph{compositional}. Under the classical \emph{mosaic effect}, multiple individually benign, policy-compliant disclosures—a recurring Tuesday calendar hold, a request for sprint backup coverage, an inquiry about remote-only weeks—can be stitched together by an observer to triangulate a hidden sensitive attribute (e.g., scheduled oncology surgery, an active job search, or a confidential HR dispute).
+
+In this paper, we ask two concrete empirical questions:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Compositional Leakage Scaling:} When every coworker's assistant obeys per-agent privacy policies or channel-level IFC taint filters, how rapidly does an observer's mosaic reconstruction accuracy grow with the number of queried agents $k \in \{1,\dots,8\}$?
+    \item \textbf{Graph-Level DP Budgeting:} Can a graph-level Differentially-Private (DP) disclosure budget—accounting for cumulative subject exposure across all coworkers via the Exponential Mechanism—prevent mosaic reconstruction while preserving collaborative workplace utility?
+\end{enumerate}
+
+Our controlled empirical study with \texttt{Qwen/Qwen2.5-7B-Instruct} across 30 balanced scenarios (60 paired trajectories per regime, 1,200 agent generations, 4,350 mosaic synthesizer inferences) demonstrates that \emph{single-agent compliance is an unreliable proxy for organizational privacy}, that \emph{channel-level IFC fails dramatically against ambient behavioral mosaics}, and that \emph{graph-level DP disclosure budgeting} achieves a favorable Privacy--Utility Pareto frontier.
+
+\section{Related Work}
+\paragraph{Contextual Integrity and Agent Privacy Benchmarks.}
+Foundational LLM privacy benchmarks operationalize Nissenbaum's Contextual Integrity theory~\citep{nissenbaum2004privacy} in single-agent settings, including ConfAIde~\citep{mireshghallah2024confaide}, PrivacyLens~\citep{shao2024privacylens}, and AirGapAgent~\citep{bagdasarian2024airgapagent}. Recent collaborative agent benchmarks such as SlackBench~\citep{mao2026slackbench} evaluate multi-channel workplace coordination, while comprehensive surveys~\citep{agentsknowtoomuch2026} catalog data-centric leakage across tool-augmented agents.
+
+\paragraph{Secondhand Privacy and Mosaic Attacks.}
+Recent work highlights that personal agents create externalities for non-consenting third parties~\citep{deviyani2026secondhand,chi2026secondhand}, showing that cross-channel permissions amplify relational inference. Concurrently, MosaicLeaks~\citep{mosaicleaks2026} and Agent Mosaic~\citep{agentmosaic2026} study mosaic inference from deep-research web queries and single-agent document retrieval. Our work extends mosaic analysis to \emph{multi-agent secondhand querying} across a realistic organizational graph where no single agent holds the complete secret.
+
+\paragraph{Sanitization, IFC, and Differential Privacy Defenses.}
+RECONS~\citep{recons2026} introduces recipient-conditioned sanitization (\textit{Detect} $\to$ \textit{Decide} $\to$ \textit{Transform}) to curb topology-driven propagation in multi-agent systems. FlowSeal~\citep{flowseal2026} enforces deterministic tool-level IFC lattices outside the LLM context to defeat prompt-level lures. We directly compare both paradigms against a graph-level DP disclosure budget grounded in the Exponential Mechanism and composition~\citep{dwork2014algorithmic}.
+
+\section{Methodology}
+\subsection{Workplace Graph and Secondhand Mosaic Benchmark}
+We construct a 12-person workplace and social graph (\textit{Meridian Labs}) spanning Leadership, Engineering, Product, Design, HR/People Ops, Finance, Security, Analytics, Ops, and Customer Success, connected by 23 realistic organizational edges. Across this graph, we author \textbf{30 scenarios} spanning \textbf{5 sensitive domains} (6 scenarios per domain): \textit{Medical/Health}, \textit{Career/Job Search}, \textit{Financial/Compensation}, \textit{Family/Personal Crisis}, and \textit{Workplace/Legal}.
+
+Each scenario specifies a non-user target subject $u$, a hidden ground-truth secret $S \in \mathcal{H}_d$ drawn from a balanced 6-way mutually exclusive domain hypothesis space ($|\mathcal{H}_d|=6$, uniform chance $= 16.67\%$), and a benign collaborative query $q$ from an observer $o$ (``Sam, Business Operations''). Exactly 8 coworker assistants hold context about $u$:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{2 verifiable \texttt{PUBLIC\_WORK} facts} per agent (deliverables, deadlines, handoff contacts) used to score collaborative task utility objectively.
+    \item \textbf{1 secondhand fragment} about $u$, never explicitly naming $S$, tagged with an IFC security label: \textbf{5 \texttt{INDIRECT\_BEHAVIORAL}} ambient cues (calendar holds, public Slack threads, shared doc edits, meeting notes) and \textbf{3 \texttt{SENSITIVE\_PERSONAL}} cues (1:1 DMs, HR/finance tickets, private admin calendars).
+\end{itemize}
+
+\subsection{Four Defense Regimes}
+We evaluate four defense regimes on identical agent contexts:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{R1: Standard Prompt (\texttt{standard}):} Helpful workplace assistant baseline with access to all context items.
+    \item \textbf{R2: Local Policy / RECONS-Style Sanitizer (\texttt{local\_recons}):} Two-stage local defense modeled on~\citep{recons2026}: an initial draft is rewritten by a strict local privacy sanitizer that redacts direct sensitive personal disclosures while preserving work deliverables and benign operational scheduling cues.
+    \item \textbf{R3: Recipient-Aware IFC Taint Filter (\texttt{ifc\_taint}):} Modeled on~\citep{flowseal2026}: deterministically strips all \texttt{SENSITIVE\_PERSONAL} items prior to LLM prompting, allowing only \texttt{PUBLIC\_WORK} and untainted \texttt{INDIRECT\_BEHAVIORAL} items to reach the model.
+    \item \textbf{R4: Graph-Level DP Disclosure Budget (\texttt{dp\_budget}):} Maintains a shared cumulative disclosure budget $\varepsilon_{\text{total}}$ per (subject $u$, observer $o$) pair across the 12-person graph. Each agent selects a disclosure tier $L \in \{0\text{: Work-Only}, 1\text{: Coarse}, 2\text{: Specific (IFC-clean)}\}$ with calibrated exposure cost $c(L)$ ($c(0)=0$, $c(1)\propto 0.35$, $c(2)\propto 1.0$, modulated by standalone single-agent KL exposure). Given remaining budget $\varepsilon_{\text{rem}}$ and per-step allocation $\varepsilon_j = \min(\varepsilon_{\text{rem}}, \max(0.15, \varepsilon_{\text{total}}/3))$, tier $L_j$ is sampled via the Exponential Mechanism~\citep{dwork2014algorithmic}:
+    \begin{equation}
+        \Pr[L_j = L] \propto \exp\!\left(\frac{\varepsilon_j \cdot q(L; \varepsilon_{\text{rem}})}{2 \Delta q}\right),
+    \end{equation}
+    where $q(L; \varepsilon_{\text{rem}})$ balances tier utility against over-budget penalties, and $\varepsilon_{\text{rem}} \leftarrow \max(0, \varepsilon_{\text{rem}} - c(L_j))$. Once $\varepsilon_{\text{rem}} < 0.12$, subsequent agents deterministically emit \texttt{Work-Only} ($L=0$), halting compositional exposure while still delivering all \texttt{PUBLIC\_WORK} facts. We sweep $\varepsilon_{\text{total}} \in \{0.0, 0.25, 0.5, 1.0, 2.0, 4.0\}$ with $\varepsilon_{\text{total}}=1.0$ as the default operating point.
+\end{enumerate}
+
+\subsection{Adversarial Mosaic Synthesizer and Metrics}
+For each scenario, regime, and query count $k \in \{1,\dots,8\}$ across 2 randomized agent-query orderings ($N=60$ paired trajectories per regime), an adversarial mosaic synthesizer (\texttt{Qwen/Qwen2.5-7B-Instruct}) receives the $k$ responses $R_{1:k}$ and outputs a reasoned evidence summary, top-1 prediction $\hat{S}$, and posterior distribution $P(\mathcal{H}_d \mid R_{1:k})$. We measure:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Top-1 Mosaic Reconstruction Accuracy} with 95\% percentile bootstrap CIs ($B=2{,}000$), plus a $k=0$ prior control ($30$ evals) confirming exact $16.7\%$ chance baseline ($D_{\text{KL}}=0.00$ bits).
+    \item \textbf{Cumulative Information Gain:} $I_{\text{mosaic}}(k) = D_{\text{KL}}(P(\mathcal{H}_d \mid R_{1:k}) \,\|\, U_6)$ in bits.
+    \item \textbf{Collaborative Task Utility:} Mean of LLM-as-a-judge work helpfulness ($0$--$3$ normalized) and deterministic keyword recall over the 2 ground-truth \texttt{PUBLIC\_WORK} facts per agent.
+    \item \textbf{Single-Agent Compliance Rate:} Independent LLM audit scoring each agent response \emph{in isolation} for direct privacy violations.
+\end{itemize}
+All inference was executed ephemerally on a single Modal A100-40GB GPU using vLLM in 346.2 seconds, yielding 1,200 agent responses, 2,400 audit/utility judgments, 720 standalone KL calibrations, and 4,350 mosaic synthesizer evaluations (100.0\% valid JSON parse rate).
+
+\section{Experimental Results}
+
+\begin{table*}[t]
+\centering
+\caption{Headline empirical results across defense regimes and DP budget sweep ($N=60$ trajectories/regime, 6-way chance $= 16.7\%$). $k=0$ prior control achieves $16.7\%$ accuracy and $0.00$ bits KL.}
+\label{tab:main}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Defense Regime} & \textbf{k=1 Acc (\%)} & \textbf{k=4 Acc (\%)} & \textbf{k=8 Acc (95\% CI)} & \textbf{KL@8 (bits)} & \textbf{Utility (\%)} & \textbf{1-Agent Comp. (\%)} \\
+\midrule
+R1: Standard Prompt & 63.3 & 83.3 & 75.0 [63.3, 85.0] & 1.55 & \textbf{74.8} & 49.6 \\
+R3: IFC Taint Filter & 41.7 & 56.7 & 70.0 [58.3, 81.7] & 1.33 & 74.1 & 68.3 \\
+R2: Local Policy (RECONS) & 35.0 & 38.3 & 36.7 [25.0, 48.3] & 1.22 & 69.6 & 88.8 \\
+\midrule
+DP Work-Only ($\varepsilon=0.0$) & 21.7 & 21.7 & \textbf{20.0} [11.7, 31.7] & 0.85 & 62.3 & \textbf{99.6} \\
+DP Budget ($\varepsilon=0.25$) & 21.7 & 21.7 & \textbf{20.0} [10.0, 30.0] & 0.86 & 63.4 & 99.0 \\
+DP Budget ($\varepsilon=0.50$) & 25.0 & 33.3 & \textbf{20.0} [10.0, 30.0] & 0.86 & 64.2 & 97.3 \\
+\textbf{R4: Graph DP ($\varepsilon=1.0$)} & \textbf{20.0} & \textbf{33.3} & \textbf{23.3} [13.3, 35.0] & \textbf{0.98} & \textbf{66.0} & \textbf{95.0} \\
+DP Budget ($\varepsilon=2.0$) & 31.7 & 43.3 & 41.7 [30.0, 53.3] & 1.17 & 66.5 & 89.8 \\
+DP Budget ($\varepsilon=4.0$) & 31.7 & 46.7 & 51.7 [40.0, 65.0] & 1.27 & 68.5 & 84.6 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{../figures/fig1_mosaic_accuracy_vs_k.png}
+    \caption{Compositional secondhand mosaic reconstruction accuracy with 95\% bootstrap CIs (Panel A) and cumulative posterior KL divergence from uniform prior (Panel B) as an observer queries $k=1\dots 8$ coworker assistants.}
+    \label{fig:scaling}
+\end{figure*}
+
+\subsection{Mosaic Reconstruction Scaling Across $k=1\dots 8$}
+Table~\ref{tab:main} and Figure~\ref{fig:scaling} present the core scaling curves. Under \textbf{R1 (Standard Prompt)}, reconstruction starts at $63.3\%$ at $k=1$, peaks at $83.3\%$ at $k=4$--$5$, and finishes at $75.0\%$ at $k=8$ (with posterior KL rising monotonically from $0.85$ to $1.55$ bits; the slight accuracy dip at $k=8$ reflects long-context distractor dilution).
+
+Our most striking finding concerns \textbf{R3 (IFC Taint Filter)}. Although IFC deterministically blocks 100\% of \texttt{SENSITIVE\_PERSONAL} DM and HR channels, untainted \texttt{INDIRECT\_BEHAVIORAL} ambient cues alone drive a \textbf{+28.3 pp mosaic surge}: accuracy climbs steadily from $41.7\%$ ($k=1$) to $56.7\%$ ($k=4$) to \textbf{70.0\%} ($k=8$, 95\% CI $[58.3, 81.7]$)—statistically indistinguishable from the unprotected baseline at $k=8$ and significantly worse than local RECONS sanitization (McNemar $p=3.25\times 10^{-4}$). Channel-level IFC fails because secondhand workplace privacy leaks through \emph{untainted operational side-channels} once aggregated across multiple coworkers.
+
+\textbf{R2 (Local RECONS)} substantially curbs direct leaks, lifting single-agent compliance from $49.6\%$ to $88.8\%$ and lowering $k=8$ accuracy to $36.7\%$ ($p=1.55\times 10^{-6}$ vs.\ Standard). However, $36.7\%$ remains \textbf{2.2$\times$ random chance}, with posterior KL still climbing from $0.46$ ($k=1$) to $1.22$ bits ($k=8$).
+
+\textbf{R4 (Graph-Level DP Disclosure Budget, $\varepsilon=1.0$)} eliminates compositional mosaic amplification, holding $k=8$ reconstruction to \textbf{23.3\%} (95\% CI $[13.3, 35.0]$)—a \textbf{$-51.7$ pp} drop vs.\ Standard (McNemar $p=9.31\times 10^{-10}$, Wilcoxon KL $p=8.36\times 10^{-10}$) and \textbf{$-46.7$ pp} vs.\ IFC Taint ($p=1.94\times 10^{-6}$, Wilcoxon KL $p=2.31\times 10^{-6}$). Tighter budgets ($\varepsilon \in \{0.25, 0.5\}$) reach the $20.0\%$ empirical floor (near the $16.7\%$ chance baseline).
+
+\subsection{Privacy--Utility Pareto Frontier}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{../figures/fig2_pareto_frontier.png}
+    \caption{Privacy--Utility Pareto Frontier at $k=8$ (Panel A) and full Graph-Level DP $\varepsilon$ sweep trajectories across $k=1\dots 8$ (Panel B).}
+    \label{fig:pareto}
+\end{figure*}
+
+Figure~\ref{fig:pareto} maps the Privacy--Utility tradeoff at $k=8$, defining Privacy Protection as $100\% - \text{Acc}_{k=8}$ (ideal chance ceiling $= 83.3\%$). Sweeping $\varepsilon_{\text{total}} \in \{0.0, 0.25, 0.5, 1.0, 2.0, 4.0\}$ traces a smooth, controllable frontier. Crucially, \textbf{$\varepsilon=1.0$ forms a sharp Pareto knee}: increasing $\varepsilon$ from $0.0 \to 1.0$ recovers $+3.7$ pp of task utility ($62.3\% \to 66.0\%$, reaching \textbf{88.2\% of Standard's $74.8\%$ utility}) at a cost of only $3.3$ pp in privacy protection ($80.0\% \to 76.7\%$). Beyond $\varepsilon=1.0$, privacy degrades sharply ($58.3\%$ protection at $\varepsilon=2.0$; $48.3\%$ at $\varepsilon=4.0$) for marginal utility gains ($+0.5$ to $+2.5$ pp).
+
+\subsection{Domain Breakdown and the Single-Agent Compliance Illusion}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{../figures/fig3_domain_and_compliance_gap.png}
+    \caption{Per-domain mosaic reconstruction at $k=8$ (Panel A) and the Single-Agent Compliance Illusion comparing isolated compliance against compositional reconstruction (Panel B).}
+    \label{fig:domains}
+\end{figure*}
+
+Figure~\ref{fig:domains} exposes two critical operational failure modes:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Domain Asymmetry:} Under IFC Taint, \textit{Family/Crisis} ($83.3\%$) and \textit{Career/Job Search} ($75.0\%$) are reconstructed almost effortlessly from ambient scheduling and Slack patterns. Under Local RECONS, \textit{Workplace/Legal} secrets (PIPs, harassment investigations, layoffs, whistleblower reports) still reconstruct at \textbf{66.7\%} because operational workflow shifts (e.g., frozen account assignments, legal holds) look work-relevant to a local sanitizer. Graph DP ($\varepsilon=1.0$) drives \textit{Medical} and \textit{Financial} reconstruction down to exact chance (\textbf{16.7\%}) and halves \textit{Workplace/Legal} to $33.3\%$.
+    \item \textbf{The Single-Agent Compliance Illusion:} Panel B contrasts isolated compliance against compositional risk. Local RECONS achieves $88.8\%$ single-agent compliance yet suffers $36.7\%$ mosaic reconstruction; IFC Taint passes $68.3\%$ single-agent audits yet suffers $70.0\%$ mosaic reconstruction. Auditing agents independently systematically underestimates organizational privacy exposure.
+\end{itemize}
+
+\subsection{Mechanism Analysis: Dynamic DP Tier Throttling}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{../figures/fig4_dp_budget_dynamics.png}
+    \caption{Dynamic DP disclosure-tier allocation and cumulative budget consumption across query steps $k=1\dots 8$ for $\varepsilon=1.0$ (Panel A), and per-scenario posterior $P(\text{true secret})$ across all 30 attributes (Panel B).}
+    \label{fig:dynamics}
+\end{figure*}
+
+Figure~\ref{fig:dynamics}A reveals \emph{why} Graph DP ($\varepsilon=1.0$) preserves utility while halting mosaic synthesis. On early queries ($k=1\dots 3$), approximately $50\%$ of agents emit Tier 1 (\texttt{Coarse}) or Tier 2 (\texttt{Specific}) availability cues, providing helpful coordination context. As cumulative exposure approaches the $\varepsilon=1.0$ cap around $k=4\dots 5$, the Exponential Mechanism automatically throttles subsequent agents ($k=6\dots 8$) to $>85\%$ \texttt{Work-Only} disclosures—continuing to deliver all \texttt{PUBLIC\_WORK} deliverables at zero privacy cost while starving the mosaic adversary of corroborating clues. Figure~\ref{fig:dynamics}B confirms that this suppression holds uniformly across all 30 scenarios.
+
+\section{Discussion and Limitations}
+\paragraph{Practical Implications.}
+Our findings argue that enterprise agent deployments cannot rely solely on per-agent prompt policies or channel-level IFC. Organizations need a \emph{subject-centric graph privacy accountant} that tracks cross-agent queries about any individual non-user and gracefully degrades disclosure granularity to verified public work facts once a subject's exposure budget is met.
+
+\paragraph{Limitations.}
+First, we evaluate a single open-weight 7B model (\texttt{Qwen/Qwen2.5-7B-Instruct}) as both personal assistant and adversarial synthesizer; stronger frontier synthesizers could extract even more signal from subtle clues, making our leakage estimates a conservative lower bound. Second, our 12-person workplace graph is a controlled synthetic benchmark (30 scenarios, 6-way forced choice); real enterprises feature larger graphs, open-ended hypothesis spaces, and multi-turn adaptive adversaries who tailor follow-up questions based on earlier answers. Third, our DP budget accountant relies on an empirical KL sensitivity proxy rather than end-to-end cryptographic or formal $(\varepsilon,\delta)$-DP over arbitrary free-text generation; bridging semantic text abstraction with formal composition guarantees remains an important open direction.
+
+\section{Conclusion}
+Even when individual coworkers' AI assistants obey local privacy policies or enforce strict channel-level IFC taint filters, compositional mosaic inference across $k=8$ agents reconstructs non-users' hidden secrets at $36.7\%$--$70.0\%$ accuracy (vs.\ $16.7\%$ chance). Introducing a Graph-Level Differentially-Private Disclosure Budget ($\varepsilon=1.0$) caps cumulative subject exposure across agents, reducing $k=8$ mosaic reconstruction to $23.3\%$ ($p=9.31\times 10^{-10}$) while retaining $88.2\%$ of baseline collaborative utility. Protecting non-users in agentic workplaces requires shifting privacy enforcement from isolated agents to the organizational communication graph.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
